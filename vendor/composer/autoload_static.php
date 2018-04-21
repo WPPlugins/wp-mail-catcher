@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitd669946e2a384ac90a75721ceb3a317a
+class ComposerStaticInit1c1a09cb417c9cad016e8dbdd17b2d83
 {
     public static $files = array (
         '0e6d7bf4a5811bfa5cf40c5ccd6fae6a' => __DIR__ . '/..' . '/symfony/polyfill-mbstring/bootstrap.php',
@@ -19,10 +19,6 @@ class ComposerStaticInitd669946e2a384ac90a75721ceb3a317a
         array (
             'Symfony\\Polyfill\\Mbstring\\' => 26,
             'Symfony\\Component\\Translation\\' => 30,
-        ),
-        'C' => 
-        array (
-            'Carbon\\' => 7,
         ),
     );
 
@@ -39,17 +35,18 @@ class ComposerStaticInitd669946e2a384ac90a75721ceb3a317a
         array (
             0 => __DIR__ . '/..' . '/symfony/translation',
         ),
-        'Carbon\\' => 
-        array (
-            0 => __DIR__ . '/..' . '/nesbot/carbon/src/Carbon',
-        ),
+    );
+
+    public static $fallbackDirsPsr4 = array (
+        0 => __DIR__ . '/..' . '/nesbot/carbon/src',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitd669946e2a384ac90a75721ceb3a317a::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitd669946e2a384ac90a75721ceb3a317a::$prefixDirsPsr4;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit1c1a09cb417c9cad016e8dbdd17b2d83::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit1c1a09cb417c9cad016e8dbdd17b2d83::$prefixDirsPsr4;
+            $loader->fallbackDirsPsr4 = ComposerStaticInit1c1a09cb417c9cad016e8dbdd17b2d83::$fallbackDirsPsr4;
 
         }, null, ClassLoader::class);
     }
