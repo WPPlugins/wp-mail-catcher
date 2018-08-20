@@ -14,11 +14,18 @@ class Bootstrap
 		LoggerFactory::Set();
 		$this->registerCronTasks();
 
+		add_filter('plugin_action_links_wp-mail-catcher/WpMailCatcher.php', [$this, 'extraPluginLinks']);
         add_action('admin_menu', [$this, 'route']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue']);
 		add_action('plugins_loaded', function() {
 			load_plugin_textdomain('WpMailCatcher', false, GeneralHelper::$pluginPath . '/languages');
 		});
+    }
+
+    public function extraPluginLinks($links)
+    {
+        array_unshift($links, '<a href="admin.php?page=' . GeneralHelper::$adminPageSlug . '-settings">Settings</a>');
+        return $links;
     }
 
 	public function registerCronTasks()
@@ -45,70 +52,92 @@ class Bootstrap
 			require GeneralHelper::$pluginViewDirectory . '/Log.php';
 		}, 'dashicons-email-alt');
 
-		add_submenu_page(GeneralHelper::$adminPageSlug, 'Settings', 'Settings', Settings::get('default_settings_role'), 'settings', function() {
+		add_submenu_page(GeneralHelper::$adminPageSlug, 'Settings', 'Settings', Settings::get('default_settings_role'), GeneralHelper::$adminPageSlug . '-settings', function() {
 			require GeneralHelper::$pluginViewDirectory . '/Settings.php';
 		});
 
-		if (current_user_can(Settings::get('default_view_role'))) {
-			if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'export' || isset($_REQUEST['action2']) && $_REQUEST['action2'] == 'export') {
-				if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
-					wp_die(GeneralHelper::$failedNonceMessage);
-				}
+		if (isset($_GET['page'])) {
+		    if ($_GET['page'] == GeneralHelper::$adminPageSlug) {
+                if (current_user_can(Settings::get('default_view_role'))) {
 
-				Mail::export($_REQUEST['id']);
-			}
+                    /** Export message(s) */
+                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'export' ||
+                        isset($_REQUEST['action2']) && $_REQUEST['action2'] == 'export') {
+                        if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
+                            wp_die(GeneralHelper::$failedNonceMessage);
+                        }
 
-			if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'resend' && isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
-				if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
-					wp_die(GeneralHelper::$failedNonceMessage);
-				}
+                        Mail::export($_REQUEST['id']);
+                    }
 
-				Mail::resend($_REQUEST['id']);
-				GeneralHelper::redirectToThisHomeScreen();
-			}
+                    /** Resend message(s) */
+                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'resend' &&
+                        isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
+                        if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
+                            wp_die(GeneralHelper::$failedNonceMessage);
+                        }
 
-			if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'delete' && isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
-				if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
-					wp_die(GeneralHelper::$failedNonceMessage);
-				}
+                        Mail::resend($_REQUEST['id']);
+                        GeneralHelper::redirectToThisHomeScreen();
+                    }
 
-				Logs::delete($_REQUEST['id']);
-				GeneralHelper::redirectToThisHomeScreen();
-			}
+                    /** Delete message(s) */
+                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'delete' &&
+                        isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
+                        if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
+                            wp_die(GeneralHelper::$failedNonceMessage);
+                        }
 
-			if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'new_mail') {
-				if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'new_mail')) {
-					wp_die(GeneralHelper::$failedNonceMessage);
-				}
+                        Logs::delete($_REQUEST['id']);
+                        GeneralHelper::redirectToThisHomeScreen();
+                    }
 
-				Mail::add($_POST['header_keys'], $_POST['header_values'], $_POST['attachment_ids'], $_POST['subject'], $_POST['message']);
-				GeneralHelper::redirectToThisHomeScreen();
-			}
-		}
+                    /** Send mail */
+                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'new_mail') {
+                        if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'new_mail')) {
+                            wp_die(GeneralHelper::$failedNonceMessage);
+                        }
 
-		if (current_user_can(Settings::get('default_settings_role'))) {
-			if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'update_settings') {
-				if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'update_settings')) {
-					wp_die(GeneralHelper::$failedNonceMessage);
-				}
+                        Mail::add($_POST['header_keys'], $_POST['header_values'], $_POST['attachment_ids'],
+                            $_POST['subject'], $_POST['message']);
+                        GeneralHelper::redirectToThisHomeScreen();
+                    }
 
-				$_POST['auto_delete'] = $_POST['auto_delete'] === 'true';
+                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'single_mail' &&
+                        isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
+                        $log = Logs::get(['post__in' => [$_REQUEST['id']]]);
+                        echo $log[0]['message'];
+                        exit;
+                    }
+                }
 
-				CronManager::getInstance()->clearTasks();
 
-				$updateSuccess = Settings::update([
-					'default_view_role' => $_POST['default_view_role'],
-					'default_settings_role' => $_POST['default_settings_role'],
-					'auto_delete' => $_POST['auto_delete'],
-					'timescale' => $_POST['auto_delete'] == true ? $_POST['timescale'] : null,
-				]);
+                if (current_user_can(Settings::get('default_settings_role'))) {
+                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'update_settings') {
+                        if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'update_settings')) {
+                            wp_die(GeneralHelper::$failedNonceMessage);
+                        }
 
-				GeneralHelper::redirectToThisHomeScreen([
-					'update_success' => $updateSuccess,
-					'page' => 'settings'
-				]);
-			}
-		}
+                        $_POST['auto_delete'] = $_POST['auto_delete'] === 'true';
+
+                        CronManager::getInstance()->clearTasks();
+
+                        $updateSuccess = Settings::update([
+                            'default_view_role' => $_POST['default_view_role'],
+                            'default_settings_role' => $_POST['default_settings_role'],
+                            'auto_delete' => $_POST['auto_delete'],
+                            'timescale' => $_POST['auto_delete'] == true ? $_POST['timescale'] : null,
+                        ]);
+
+                        GeneralHelper::redirectToThisHomeScreen([
+                            'update_success' => $updateSuccess,
+                            'page' => GeneralHelper::$adminPageSlug . '-settings'
+                        ]);
+                    }
+                }
+            }
+
+        }
     }
 
     public function install()
