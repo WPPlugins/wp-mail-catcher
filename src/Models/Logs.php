@@ -14,56 +14,56 @@ class Logs
         return ceil(self::getTotalAmount() / self::$postsPerPage);
     }
 
-	/**
-	 * @param array $args
-	 * @return array|null|object
+    /**
+     * @param array $args
+     * @return array|null|object
      */
-	static public function get($args = [])
+    static public function get($args = [])
     {
-		global $wpdb;
+        global $wpdb;
 
-		/**
-		 * Set default arguments and combine with
-		 * those passed in get/post and passed directly
-		 * to the function
-		 */
-		$defaults = [
-			'orderby' => 'time',
-			'posts_per_page' => self::$postsPerPage,
-			'paged' => 1,
-			'order' => 'DESC',
-			'date_time_format' => 'human'
-		];
+        /**
+         * Set default arguments and combine with
+         * those passed in get/post and passed directly
+         * to the function
+         */
+        $defaults = [
+            'orderby' => 'time',
+            'posts_per_page' => self::$postsPerPage,
+            'paged' => 1,
+            'order' => 'DESC',
+            'date_time_format' => 'human'
+        ];
 
-		$args = array_merge($defaults, $_REQUEST, $args);
+        $args = array_merge($defaults, $_REQUEST, $args);
 
-		/**
-		 * Sanitise each value in the array
-		 */
-		array_walk_recursive($args, 'WpMailCatcher\GeneralHelper::sanitiseForQuery');
+        /**
+         * Sanitise each value in the array
+         */
+        array_walk_recursive($args, 'WpMailCatcher\GeneralHelper::sanitiseForQuery');
 
-		$sql = "SELECT id, time, email_to, subject, message,
+        $sql = "SELECT id, time, email_to, subject, message,
                 status, error, backtrace_segment, attachments,
                 additional_headers
                 FROM " . $wpdb->prefix . GeneralHelper::$tableName . " ";
 
-	   	if (!empty($args['post__in'])) {
-			$sql .= "WHERE id IN(" . GeneralHelper::arrayToString($args['post__in']) . ") ";
-		} elseif (!empty($args['subject'])) {
-			$sql .= "WHERE subject LIKE '%" . $args['subject'] . "%'";
-		}
+        if (!empty($args['post__in'])) {
+            $sql .= "WHERE id IN(" . GeneralHelper::arrayToString($args['post__in']) . ") ";
+        } elseif (!empty($args['subject'])) {
+            $sql .= "WHERE subject LIKE '%" . $args['subject'] . "%'";
+        }
 
-		$sql .=	"ORDER BY " . $args['orderby'] . " " . $args['order'] . "
+        $sql .=	"ORDER BY " . $args['orderby'] . " " . $args['order'] . "
 				 LIMIT " . $args['posts_per_page'] . "
                  OFFSET " . ($args['posts_per_page'] * ($args['paged'] - 1));
 
         return self::dbResultTransform($wpdb->get_results($sql, ARRAY_A), $args);
     }
 
-	static private function dbResultTransform($results, $args = [])
-	{
-		foreach ($results as &$result) {
-		    $result['status'] = (bool)$result['status'];
+    static private function dbResultTransform($results, $args = [])
+    {
+        foreach ($results as &$result) {
+            $result['status'] = (bool)$result['status'];
             $result['attachments'] = json_decode($result['attachments'], true);
             $result['additional_headers'] = json_decode($result['additional_headers'], true);
             $result['attachment_file_paths'] = [];
@@ -72,43 +72,32 @@ class Logs
                 $result['additional_headers'] = explode(PHP_EOL, $result['additional_headers']);
             }
 
-			if ($args['date_time_format'] == 'human') {
-				$result['time'] = Carbon::createFromTimestamp($result['time'])->diffForHumans();
-			} else {
-				$result['time'] = date($args['date_time_format']);
-			}
+            $result['time'] = $args['date_time_format'] == 'human' ? Carbon::createFromTimestamp($result['time'])->diffForHumans() : date($args['date_time_format']);
+            $result['is_html'] = GeneralHelper::doesArrayContainSubString($result['additional_headers'], 'text/html');
+            $result['message'] = stripslashes(htmlspecialchars_decode($result['message']));
 
-            if (GeneralHelper::doesArrayContainSubString($result['additional_headers'], 'text/html')) {
-			    $result['is_html'] = true;
-            } else {
-                $result['is_html'] = false;
-                $result['message'] = htmlspecialchars_decode($result['message']);
+            if (!empty($result['attachments'])) {
+                foreach ($result['attachments'] as &$attachment) {
+                    if ($attachment['id'] == -1) {
+                        $attachment['note'] = GeneralHelper::$attachmentNotInMediaLib;
+                        continue;
+                    }
+
+                    $attachment['src'] = GeneralHelper::$attachmentNotImageThumbnail;
+                    $attachment['url'] = wp_get_attachment_url($attachment['id']);
+                    $result['attachment_file_paths'][] = get_attached_file($attachment['id']);
+
+                    $isImage = strpos(get_post_mime_type($attachment['id']), 'image') !== false ? true : false;
+
+                    if ($isImage == true) {
+                        $attachment['src'] = $attachment['url'];
+                    }
+                }
             }
+        }
 
-            $result['message'] = stripslashes($result['message']);
-
-			if (!empty($result['attachments'])) {
-				foreach ($result['attachments'] as &$attachment) {
-					if ($attachment['id'] == -1) {
-						$attachment['note'] = GeneralHelper::$attachmentNotInMediaLib;
-						continue;
-					}
-
-					$attachment['src'] = GeneralHelper::$attachmentNotImageThumbnail;
-					$attachment['url'] = wp_get_attachment_url($attachment['id']);
-					$result['attachment_file_paths'][] = get_attached_file($attachment['id']);
-
-					$isImage = strpos(get_post_mime_type($attachment['id']), 'image') !== false ? true : false;
-
-					if ($isImage == true) {
-						$attachment['src'] = $attachment['url'];
-					}
-				}
-			}
-		}
-
-		return $results;
-	}
+        return $results;
+    }
 
     static public function getTotalAmount()
     {
@@ -121,17 +110,17 @@ class Logs
     {
         global $wpdb;
 
-		$ids = GeneralHelper::arrayToString($ids);
-		$ids = GeneralHelper::sanitiseForQuery($ids);
+        $ids = GeneralHelper::arrayToString($ids);
+        $ids = GeneralHelper::sanitiseForQuery($ids);
 
         $wpdb->query("DELETE FROM " . $wpdb->prefix . GeneralHelper::$tableName . "
                       WHERE id IN(" . $ids . ")");
     }
 
-	static public function truncate()
-	{
-		global $wpdb;
+    static public function truncate()
+    {
+        global $wpdb;
 
-		$wpdb->query("TRUNCATE TABLE " . $wpdb->prefix . GeneralHelper::$tableName);
-	}
+        $wpdb->query("TRUNCATE TABLE " . $wpdb->prefix . GeneralHelper::$tableName);
+    }
 }

@@ -2,9 +2,9 @@
 Contributors: Wardee
 Tags: wp_mail, mail, logging, catcher, export, resend
 Requires at least: 4.7
-Tested up to: 4.9.8
+Tested up to: 5.0.2
 Requires PHP: 5.6
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GNU General Public License v3.0
 License URI: https://raw.githubusercontent.com/JWardee/wp-mail-catcher/master/LICENSE
 
@@ -31,11 +31,11 @@ Yup, completely 100% free, no premium add-ons or anything like that.
  
 = Does that include adverts/nagging =
  
-Yes, there are no adverts/annoying messages asking you to \"upgrade to pro\" or anything similar, 100% of the features are available and always will be.
+Yes, there are no adverts/annoying messages asking you to "upgrade to pro" or anything similar, 100% of the features are available and always will be.
 
 = What plugins are supported? =
 
-Anything that doesn\'t unhook the native wp_mail function is supported, this includes but not limited to:
+Anything that doesn't unhook the native wp_mail function is supported, this includes but not limited to:
 * WooCommerce
 * Contact Form 7
 * MailGun
@@ -50,9 +50,9 @@ Anything that doesn\'t unhook the native wp_mail function is supported, this inc
 * WP Mail Bank (unhooks wp_mail filters)
 * BuddyPress
 
-If you\'d like to see support for these plugins or any other plugins please leave a feature request in our (GitHub tracker)[https://github.com/JWardee/wp-mail-catcher/issues]
+If you'd like to see support for these plugins or any other plugins please leave a feature request in our (GitHub tracker)[https://github.com/JWardee/wp-mail-catcher/issues]
 
-= I\'ve found an issue!/I have a great idea on how to improve this =
+= I've found an issue!/I have a great idea on how to improve this =
 
 Great! Please leave a note in our (GitHub tracker)
 
