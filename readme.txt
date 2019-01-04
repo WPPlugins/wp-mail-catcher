@@ -4,18 +4,18 @@ Tags: wp_mail, mail, logging, catcher, export, resend
 Requires at least: 4.7
 Tested up to: 5.0.2
 Requires PHP: 5.6
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GNU General Public License v3.0
 License URI: https://raw.githubusercontent.com/JWardee/wp-mail-catcher/master/LICENSE
 
-A fast, lightweight plugin that saves emails sent by your WordPress website.
+A fast, lightweight plugin that saves emails sent by your WordPress website (under 140kb in size!)
 
 == Description ==
-A fast, lightweight plugin that saves emails sent by your WordPress website.
+A fast, lightweight plugin that saves emails sent by your WordPress website (under 140kb in size!)
 
 ## Features
 * Zero setup required - just install and away you go
-* Minimalistic - no overbloated features you never use weighing your site down
+* Minimalistic - no overbloated features you never use weighing your site down - under 140kb in size!
 * Bulk export emails to CSV for easy inclusion into Excel or any other program
 * Compose new emails with the WordPress controls you\'re already familiar with
 * Resend your emails in bulk
@@ -26,11 +26,11 @@ A fast, lightweight plugin that saves emails sent by your WordPress website.
 
 == Frequently Asked Questions ==
 = Is this really free?  =
- 
+
 Yup, completely 100% free, no premium add-ons or anything like that.
- 
+
 = Does that include adverts/nagging =
- 
+
 Yes, there are no adverts/annoying messages asking you to "upgrade to pro" or anything similar, 100% of the features are available and always will be.
 
 = What plugins are supported? =
