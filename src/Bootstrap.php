@@ -39,8 +39,8 @@ class Bootstrap
     public function enqueue()
     {
 		wp_enqueue_style('dashicons');
-        wp_enqueue_style('admin_css', GeneralHelper::$pluginAssetsUrl . '/global.min.css');
-        wp_enqueue_script('admin_js', GeneralHelper::$pluginAssetsUrl . '/global.min.js', ['jquery'], '?');
+        wp_enqueue_style('admin_css', GeneralHelper::$pluginAssetsUrl . '/global.min.css?v=' . GeneralHelper::$pluginVersion);
+        wp_enqueue_script('admin_js', GeneralHelper::$pluginAssetsUrl . '/global.min.js?v=' . GeneralHelper::$pluginVersion, ['jquery']);
         wp_localize_script('admin_js', GeneralHelper::$tableName, [
             'plugin_url' => GeneralHelper::$pluginUrl,
         ]);
@@ -52,12 +52,12 @@ class Bootstrap
 			require GeneralHelper::$pluginViewDirectory . '/Log.php';
 		}, 'dashicons-email-alt');
 
-		add_submenu_page(GeneralHelper::$adminPageSlug, 'Settings', 'Settings', Settings::get('default_settings_role'), GeneralHelper::$adminPageSlug . '-settings', function() {
+		add_submenu_page(GeneralHelper::$adminPageSlug, 'Settings', 'Settings', Settings::get('default_settings_role'), GeneralHelper::$settingsPageSlug, function() {
 			require GeneralHelper::$pluginViewDirectory . '/Settings.php';
 		});
 
-		if (isset($_GET['page'])) {
-		    if ($_GET['page'] == GeneralHelper::$adminPageSlug) {
+        if (isset($_GET['page'])) {
+            if ($_GET['page'] == GeneralHelper::$adminPageSlug) {
                 if (current_user_can(Settings::get('default_view_role'))) {
 
                     /** Export all messages */
@@ -66,8 +66,15 @@ class Bootstrap
                             wp_die(GeneralHelper::$failedNonceMessage);
                         }
 
+                        $args = Logs::getTotalAmount() > GeneralHelper::$logLimitBeforeWarning ? [
+                            'posts_per_page' => $_REQUEST['posts_per_page'],
+                            'paged' => $_REQUEST['paged'],
+                        ] : [
+                            'posts_per_page' => -1
+                        ];
+
                         Mail::export(wp_list_pluck(
-                            Logs::get(['posts_per_page' => -1]),
+                            Logs::get($args),
                             'id'
                         ));
                     }
@@ -83,8 +90,9 @@ class Bootstrap
                     }
 
                     /** Resend message(s) */
-                    if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'resend' &&
-                        isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
+                    if (((isset($_REQUEST['action']) && $_REQUEST['action'] == 'resend') || (isset($_REQUEST['action2']) && $_REQUEST['action2'] == 'resend')) &&
+                        isset($_REQUEST['id']) && !empty($_REQUEST['id']))
+                    {
                         if (!wp_verify_nonce($_REQUEST['_wpnonce'], 'bulk-logs')) {
                             wp_die(GeneralHelper::$failedNonceMessage);
                         }
@@ -110,19 +118,20 @@ class Bootstrap
                             wp_die(GeneralHelper::$failedNonceMessage);
                         }
 
-                        Mail::add($_POST['header_keys'], $_POST['header_values'], $_POST['attachment_ids'],
-                            $_POST['subject'], $_POST['message']);
+                        Mail::add($_POST['header_keys'], $_POST['header_values'], $_POST['attachment_ids'], $_POST['subject'], $_POST['message']);
                         GeneralHelper::redirectToThisHomeScreen();
                     }
 
                     if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'single_mail' &&
                         isset($_REQUEST['id']) && !empty($_REQUEST['id'])) {
-                        $log = Logs::get(['post__in' => [$_REQUEST['id']]]);
-                        echo $log[0]['message'];
+                        $log = Logs::get(['post__in' => [$_REQUEST['id']]])[0];
+                        $view = GeneralHelper::$pluginViewDirectory;
+                        $view .= $log['is_html'] == true ? '/HtmlMessage.php' : '/TextMessage.php';
+
+                        require $view;
                         exit;
                     }
                 }
-
 
                 if (current_user_can(Settings::get('default_settings_role'))) {
                     if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'update_settings') {
