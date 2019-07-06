@@ -6,11 +6,13 @@ use WpMailCatcher\GeneralHelper;
 
 class Logs
 {
-    static public $postsPerPage = 10;
-
-    static public function getTotalPages()
+    static public function getTotalPages($postsPerPage = false)
     {
-        return ceil(self::getTotalAmount() / self::$postsPerPage);
+        if ($postsPerPage == false) {
+            $postsPerPage = GeneralHelper::$logsPerPage;
+        }
+
+        return ceil(self::getTotalAmount() / $postsPerPage);
     }
 
     /**
@@ -21,10 +23,12 @@ class Logs
     {
         global $wpdb;
 
-        $cachedValue = Cache::get($args);
+        if (!isset($args['ignore_cache']) || $args['ignore_cache'] == false) {
+            $cachedValue = Cache::get($args);
 
-        if ($cachedValue != null) {
-            return $cachedValue;
+            if ($cachedValue != null) {
+                return $cachedValue;
+            }
         }
 
         /**
@@ -34,7 +38,7 @@ class Logs
          */
         $defaults = [
             'orderby' => 'time',
-            'posts_per_page' => self::$postsPerPage,
+            'posts_per_page' => GeneralHelper::$logsPerPage,
             'paged' => 1,
             'order' => 'DESC',
             'date_time_format' => 'human',
@@ -98,7 +102,13 @@ class Logs
                OFFSET " . ($args['posts_per_page'] * ($args['paged'] - 1));
         }
 
-        return Cache::set($args, self::dbResultTransform($wpdb->get_results($sql, ARRAY_A), $args));
+        $results = self::dbResultTransform($wpdb->get_results($sql, ARRAY_A), $args);
+
+        if (!isset($args['ignore_cache']) || $args['ignore_cache'] == false) {
+            Cache::set($args, $results);
+        }
+
+        return $results;
     }
 
     static private function dbResultTransform($results, $args = [])
@@ -116,6 +126,7 @@ class Logs
             $result['timestamp'] = $result['time'];
             $result['time'] = $args['date_time_format'] == 'human' ? GeneralHelper::getHumanReadableTimeFromNow($result['time']) : date($args['date_time_format']);
             $result['is_html'] = GeneralHelper::doesArrayContainSubString($result['additional_headers'], 'text/html');
+            $result['email_from'] = self::getEmailFrom($result);
             $result['message'] = stripslashes(htmlspecialchars_decode($result['message']));
 
             if (!empty($result['attachments'])) {
@@ -164,5 +175,17 @@ class Logs
         global $wpdb;
 
         $wpdb->query("TRUNCATE TABLE " . $wpdb->prefix . GeneralHelper::$tableName);
+    }
+
+    static private function getEmailFrom($logEntry)
+    {
+        $fullHeader = GeneralHelper::searchForSubStringInArray($logEntry['additional_headers'], 'From: ');
+
+        /**
+         * This cannot be removed because of a bug in previous versions
+         * that caused the header to save as "custom: from: example@test.com"
+         * @url https://github.com/JWardee/wp-mail-catcher/issues/56
+         */
+        return str_replace(['custom:', 'From:', ' '], '', $fullHeader);
     }
 }
