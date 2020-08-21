@@ -4,7 +4,7 @@ Tags: mail logging, email log, email logger, logging, email logging, mail, crm
 Requires at least: 4.7
 Tested up to: 5.5
 Requires PHP: 5.6
-Stable tag: 1.3.8
+Stable tag: 1.3.9
 License: GNU General Public License v3.0
 License URI: https://raw.githubusercontent.com/JWardee/wp-mail-catcher/master/LICENSE
 Donate link: https://paypal.me/jamesmward
@@ -73,10 +73,14 @@ Great! Please leave a note in our (GitHub tracker)
 
 == Changelog ==
 
+= 1.3.9 =
+
+- Fix: Auto delete notification was always shown regardless of settings
+
 = 1.3.8 =
 
 - Fix: Logs per page screen option was being ignored
-- Compatibility: Added support for WordPress 5.5
+- Compatibility: Added support for WordPress 5.5 
 
 = 1.3.7 =
 
