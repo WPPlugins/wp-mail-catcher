@@ -1,4 +1,6 @@
 {
+  "name": "jwardee/wp-mail-catcher",
+  "description": "",
   "autoload": {
     "psr-4": {
       "WpMailCatcher\\": "src/"

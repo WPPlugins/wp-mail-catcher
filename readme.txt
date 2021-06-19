@@ -2,9 +2,9 @@
 Contributors: Wardee
 Tags: mail logging, email log, email logger, logging, email logging, mail, crm
 Requires at least: 4.7
-Tested up to: 5.6
+Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GNU General Public License v3.0
 License URI: https://raw.githubusercontent.com/JWardee/wp-mail-catcher/master/LICENSE
 Donate link: https://paypal.me/jamesmward
@@ -50,7 +50,8 @@ Immediately find out if your contact form submission was successfully sent.
   * `timestamp` a unix timestamp of when the email was sent
   * `is_html` a boolean, that will be true if the message is a html email and false if not
   * `email_from` the from value of the email
-* `wp_mail_catcher_mail_failed` is triggered when a message is sent and logged successfully. It has a single argument that is an array containing the log (same as the arguments for `wp_mail_catcher_mail_success`)
+* `wp_mail_catcher_mail_failed` is triggered when a message failed to send and logged successfully. It has a single argument that is an array containing the log (same as the arguments for `wp_mail_catcher_mail_success`)
+* `wp_mail_catcher_deletion_intervals` is a filter that should return an array where each key is an amount of time in seconds, and the value is the label. Used to determine when a message has expired and should be deleted
 
 == Frequently Asked Questions ==
 = Is this really free?  =
@@ -59,7 +60,7 @@ Yup, completely 100% free, no premium add-ons or anything like that.
 
 = Does that include adverts/nagging =
 
-Yes, there are no adverts/annoying messages asking you to "upgrade to pro" or anything similar, 100% of the features are available and always will be.
+Yes, there are no adverts/annoying messages asking you to "upgrade to pro" or anything similar, 100% of the features are available.
 
 = What plugins are supported? =
 
@@ -70,13 +71,13 @@ Anything that doesn't unhook the native wp_mail function is supported, this incl
 * SparkPost
 * Easy WP SMTP (excluding their test email function)
 * SendGrid
+* BuddyPress
 
 [Click here for a full list](https://github.com/JWardee/wp-mail-catcher#confirmed-support)
 
 = What plugins are currently not supported =
 
 * WP Mail Bank (unhooks wp_mail filters)
-* BuddyPress
 
 If you'd like to see support for these plugins or any other plugins please leave a feature request in our [GitHub tracker](https://github.com/JWardee/wp-mail-catcher/issues)
 
@@ -91,6 +92,12 @@ Great! Please leave a note in our (GitHub tracker)
 4. Supports column customisation and pagination
 
 == Changelog ==
+
+= 1.5.0 =
+
+- New: Added beta BuddyPress support
+- New: Can now auto delete messages that are over a specific age
+- Fix: Minute/seconds being slightly off in export
 
 = 1.4.1 =
 

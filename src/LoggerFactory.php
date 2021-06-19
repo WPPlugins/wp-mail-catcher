@@ -2,6 +2,7 @@
 
 namespace WpMailCatcher;
 
+use WpMailCatcher\Loggers\BuddyPress;
 use WpMailCatcher\Loggers\WpMail;
 
 class LoggerFactory
@@ -13,5 +14,6 @@ class LoggerFactory
          *  that determines which one to use will go here
          */
         new WpMail();
+        new BuddyPress();
     }
 }
