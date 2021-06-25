@@ -92,7 +92,7 @@ $cronJobs = CronManager::getInstance()->getTasks();
                                                 $options .= '<option value="' . $key . '"' . ($timescale == $key ? 'selected' : '') . '>';
                                                 $options .= $label . '</option>';
                                             endforeach;
-                                            return '<span><select name="timescale">' . $options . '</select></span>';
+                                          return '<span><select name="timescale">' . $options . '</select></span>';
                                         };
 
                                         printf(__('Yes - delete messages that are over %s old', 'WpMailCatcher'), $getOptions($settings['timescale']));
