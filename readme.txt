@@ -1,15 +1,15 @@
-=== Mail logging - WP Mail Catcher ===
+=== Mail logging & Catcher ===
 Contributors: Wardee
-Tags: mail logging, email log, email logger, logging, email logging, mail, crm
+Tags: mail logging, email log, email logger, logging, email logging
 Requires at least: 4.7
-Tested up to: 5.8
-Requires PHP: 5.6
-Stable tag: 1.5.4
+Tested up to: 7.1
+Requires PHP: 7.4
+Stable tag: 2.3.0
 License: GNU General Public License v3.0
 License URI: https://raw.githubusercontent.com/JWardee/wp-mail-catcher/master/LICENSE
 Donate link: https://paypal.me/jamesmward
 
-Logging your mail will stop you from ever losing your emails again! This fast, lightweight plugin (under 140kb in size!) is also useful for debugging or backing up your messages.
+Stop from ever losing your emails again! This fast, lightweight plugin (under 140kb in size!) is also useful for debugging or backing up your messages
 
 == Description ==
 Logging your mail will stop you from ever losing your emails again! This fast, lightweight plugin (under 140kb in size!) is also useful for debugging or backing up your messages.
@@ -52,6 +52,20 @@ Immediately find out if your contact form submission was successfully sent.
   * `email_from` the from value of the email
 * `wp_mail_catcher_mail_failed` is triggered when a message failed to send and logged successfully. It has a single argument that is an array containing the log (same as the arguments for `wp_mail_catcher_mail_success`)
 * `wp_mail_catcher_deletion_intervals` is a filter that should return an array where each key is an amount of time in seconds, and the value is the label. Used to determine when a message has expired and should be deleted
+* `wp_mail_catcher_before_success_log_save` is a filter that is called just before a successful log is saved. It has a single argument that is the transformed log that will be saved - use this to alter the log before it's saved. Returning `false` will stop the log from being saved. Also note that this is fired even when an email has errored, because all logs are initially saved as "successful" before being possibly updated with an error (if applicable). This is because of the way the `wp_mail` and `wp_mail_failed` are implemented in WordPress.
+  * `time` a unix timestamp of when the email was sent
+  * `email_to` the email address(es) that the message was sent to
+  * `subject` the subject line of the message
+  * `message` the contents of the message
+  * `backtrace_segment` an array that shows which file and line the mail was initially triggered from
+* `wp_mail_catcher_before_error_log_save`
+  * `time` a unix timestamp of when the email was sent
+  * `email_to` the email address(es) that the message was sent to
+  * `subject` the subject line of the message
+  * `message` the contents of the message
+  * `backtrace_segment` an array that shows which file and line the mail was initially triggered from
+  * `error` the error that occurred
+* `wp_mail_catcher_redact` is a filter that is called on the subject and message of a log, both before it's saved and before it's displayed - use this to remove sensitive content (e.g. tokens or links) from the logs. It has two arguments, the content being redacted and the name of the field (`subject` or `message`), and should return the redacted content. By default URLs containing `action=rp` or `key=` (such as password reset links) are replaced with `[redacted]`, this can be turned off in the settings screen. Note that resending a log sends the redacted content
 
 == Frequently Asked Questions ==
 = Is this really free?  =
@@ -78,6 +92,7 @@ Anything that doesn't unhook the native wp_mail function is supported, this incl
 = What plugins are currently not supported =
 
 * WP Mail Bank (unhooks wp_mail filters)
+* Post SMTP (overrides wp_mail function and doesn't implement the same actions/filters)
 
 If you'd like to see support for these plugins or any other plugins please leave a feature request in our [GitHub tracker](https://github.com/JWardee/wp-mail-catcher/issues)
 
@@ -92,6 +107,123 @@ Great! Please leave a note in our (GitHub tracker)
 4. Supports column customisation and pagination
 
 == Changelog ==
+
+= 2.3.0 =
+
+- New: New settings option added to automatically redact WordPress password reset links
+- New: Added `wp_mail_catcher_redact` filter to redact the subject and message of logs before they are saved and displayed
+- Security: URLs containing `action=rp` or `key=` (such as password reset links) are now redacted by default, this can be turned off in the settings
+
+= 2.2.0 =
+
+- Security: All admin output is now escaped, including log errors, attachment URLs and debug details
+- Security: All request input is now unslashed and sanitized before use
+- Security: Header values sent via "New Message" have line breaks stripped to prevent header injection
+- Security: Plugin files can no longer be accessed directly
+- Fix: Searching logs while filtering by Successful/Failed now returns the correct results
+- Fix: Attachments are now matched correctly when an email has multiple attachments
+- Change: Text domain changed from `WpMailCatcher` to `wp-mail-catcher`, custom translation files will need renaming
+- Change: Some translatable strings now use numbered placeholders and will need re-translating
+- Chore: Resolved WordPress Plugin Check warnings
+- Chore: Updated tested WordPress version
+- Chore: Removed WP from plugin name
+
+= 2.1.12 =
+
+- Fix: Bulk actions now work on filtered logs
+- Fix: URL parameters are now preserved across links and redirects
+- Chore: Updated tested WordPress version
+
+= 2.2.0 =
+
+- Chore: Updated tested WordPress version
+
+= 2.1.10 =
+
+- Security: Fixed XSS vulnerability, reported by Le Ngoc Anh via Patchstack
+
+= 2.1.9 =
+
+- Fix: When stopped a log from being saved via  `wp_mail_catcher_before_success_log_save`, it now returns the unaltered mail
+
+= 2.1.8 =
+
+- New: Added new hook `wp_mail_catcher_before_success_log_save`
+- New: Added new hook `wp_mail_catcher_before_error_log_save`
+
+= 2.1.7 =
+
+- Security: Added additional nonce checks to setting actions
+
+= 2.1.6 =
+
+- Fix: Logs not appearing in WP versions under 6.2
+
+= 2.1.5 =
+
+- Fix: Html emails are now decoded before being rendered
+- Fix: Updated serialisation to use maybe_unserialize for extra compatibility
+
+= 2.1.4 =
+
+- Security: Fixed Injection vulnerability, reported by Muhammad Daffa via Patchstack
+
+= 2.1.3 =
+
+- Fix: Improved HTML email detection
+- Fix: Improved XSS filtering
+
+= 2.1.2 =
+
+- Fix: Escaping no longer mangles exports
+
+= 2.1.1 =
+
+- Security: Fixed XSS vulnerability, reported by Alex Thomas of Wordfence
+
+= 2.1.0 =
+
+- New: Added support for viewing encoded non-ASCII characters in the subject line on the log table
+- New: Added resend link inside of details modal
+- Deprecation: Increased supported PHP version from 7.2 to 7.4
+
+= 2.0.5 =
+
+- Fix: Improved error handling when attempting to save a log without running the migration
+- New: Added ability to force rerun database migrations
+- Improvement: Database migrations will now happen automatically on plugin upgrade
+
+= 2.0.4 =
+
+- Fix: Resolved memory leak when saving a new log
+
+= 2.0.3 =
+
+- Fix: Auto deleting clearing all logs
+
+= 2.0.2 =
+
+- Improvement: Reduced memory usage when deleting expired logs
+- Fix: Emails sent with the to address formatted with angled brackets are now escaped
+- Possible fix: Aligned wp_mail handling to be much closer to older version as some people reported issues
+
+= 2.0.1 =
+
+- Fix: Bulk actions (delete, export, resend) now works
+
+= 2.0.0 =
+
+- Deprecation: Increased supported PHP version from 5.6 to 7.2
+- New: Added partial lazy loading to reduce database strain
+- New: Can now manually trigger removing of old logs
+- New: Added support for wp_mail_content_type filter
+- New: Implemented database upgrade system
+- Fix: Old logs not being automatically deleted
+- Fix: Pagination now works on search results or other filters
+- Fix: BuddyPress error exception
+- Fix: Re-implemented resending HTML emails
+- Fix: PHP notice appearing on settings page under certain circumstances
+- Fix: Scrolling not working correctly on mobile and tablets
 
 = 1.5.4 =
 

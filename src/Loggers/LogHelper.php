@@ -2,10 +2,11 @@
 
 namespace WpMailCatcher\Loggers;
 
-use WP_Error;
 use WpMailCatcher\GeneralHelper;
 use WpMailCatcher\Models\Cache;
 use WpMailCatcher\Models\Logs;
+use WpMailCatcher\Models\Settings;
+use WpMailCatcher\Redactor;
 
 trait LogHelper
 {
@@ -16,14 +17,27 @@ trait LogHelper
      * to save the data elsewhere or change how it is saved
      *
      * @param array $args the details of the mail going to be sent
-     * @param function($args) called before inserting the db entry to transform the mail into log format
-     * @return mixed must return an array in the same format
+     * @param $transformFunc ($args) called before inserting the db entry to transform the mail into log format
+     *
+     * @return array must return an array in the same format
      */
-    public function saveMail($args, $transformFunc)
+    public function saveMail(array $args, $transformFunc): array
     {
         global $wpdb;
 
-        $wpdb->insert($wpdb->prefix . GeneralHelper::$tableName, $transformFunc($args));
+        $transformedArgs = Redactor::redactLog($transformFunc($args));
+        $userFilteredArgs = apply_filters(
+            'wp_mail_catcher_before_success_log_save',
+            // Only allow certain values to be changed via filters/hooks
+            array_intersect_key($transformedArgs, array_fill_keys(Logs::$whitelistedColumns, null))
+        );
+
+        if ($userFilteredArgs === false) {
+            return $args;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table, cache is flushed below
+        $wpdb->insert($wpdb->prefix . GeneralHelper::$tableName, array_merge($transformedArgs, $userFilteredArgs));
 
         Cache::flush();
 
@@ -33,7 +47,7 @@ trait LogHelper
             $args['to'] = [];
         }
 
-        do_action(GeneralHelper::$actionNameSpace . '_mail_success', Logs::getFirst(['id' => $this->id]));
+        do_action('wp_mail_catcher_mail_success', Logs::getFirst(['post__in' => $this->id]));
 
         return $args;
     }
@@ -44,31 +58,82 @@ trait LogHelper
      *
      * @param $error string of the error
      */
-    public function saveError($error)
+    public function saveError(string $error)
     {
+        if ($this->id === null) {
+            return;
+        }
+
         global $wpdb;
 
+        $log = Logs::getFirst(['post__in' => $this->id]);
+        $log['status'] = 0;
+        $log['error'] = wp_strip_all_tags($error);
+        $log['time'] = $log['timestamp'];
+
+        $transformedArgs = apply_filters(
+            'wp_mail_catcher_before_error_log_save',
+            // Only allow certain values to be changed via filters/hooks
+            array_intersect_key($log, array_fill_keys(Logs::$whitelistedColumns, null))
+        );
+
+        if ($transformedArgs === false) {
+            // Because of the way wp_mail hook works the log needs to be saved
+            // before appending any error that happened to it. As a result we need
+            // to delete the inital entry from the db rather than just `return`
+            Logs::delete($this->id);
+            return;
+        }
+
+        if (!$transformedArgs) {
+            $transformedArgs = $log;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table, cache is flushed below
         $wpdb->update(
-            $wpdb->prefix . GeneralHelper::$tableName, [
-                'status' => 0,
-                'error' => $error,
+            $wpdb->prefix . GeneralHelper::$tableName,
+            array_merge($transformedArgs, ['status' => 0]),
+            ['id' => $this->id]
+        );
+
+        Cache::flush();
+
+        do_action('wp_mail_catcher_mail_failed', $log);
+    }
+
+    public function saveIsHtml($contentType)
+    {
+        if ($this->id === null || Settings::get('db_version') < '2.0.0') {
+            // Because this is triggered from add_filter we need to return the unmodified content type
+            return $contentType;
+        }
+
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table, cache is flushed below
+        $wpdb->update(
+            $wpdb->prefix . GeneralHelper::$tableName,
+            [
+                'is_html' => $contentType === 'text/html',
             ],
             ['id' => $this->id]
         );
 
         Cache::flush();
 
-        do_action(GeneralHelper::$actionNameSpace . '_mail_failed', Logs::getFirst(['id' => $this->id]));
+        // Because this is triggered from add_filter we need to return the unmodified content type
+        return $contentType;
     }
 
     /**
      * Convert attachment ids or urls into a format to be usable
      * by the logs
      *
-     * @param array $attachments either array of attachment ids or their urls
+     * @param array | string $attachments either array of attachment ids or their urls
+     *
      * @return array [id, url] of attachments
      */
-    protected function getAttachmentLocations($attachments)
+    protected function getAttachmentLocations($attachments): array
     {
         if (empty($attachments)) {
             return [];
@@ -84,8 +149,11 @@ trait LogHelper
             $value = str_replace(GeneralHelper::$uploadsFolderInfo['basedir'] . '/', '', $value);
         });
 
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- Only set when sending via the "New Message" form, verified in Bootstrap::route()
         if (isset($_POST['attachment_ids'])) {
-            $attachmentIds = array_values(array_filter($_POST['attachment_ids']));
+            $attachmentIds = array_map('absint', (array)wp_unslash($_POST['attachment_ids']));
+            $attachmentIds = array_values(array_filter($attachmentIds));
+            // phpcs:enable
         } else {
             $attachmentIds = GeneralHelper::getAttachmentIdsFromUrl($attachments);
 
@@ -112,21 +180,15 @@ trait LogHelper
         return $result;
     }
 
-    protected function sanitiseInput($input)
-    {
-        return htmlspecialchars(
-            preg_replace('#<script(.*?)>(.*?)</script>#is', '', $input)
-        );
-    }
-
     /**
      * Get the details of the method that originally triggered wp_mail
      *
      * @return array a single element of the debug_backtrace function
      */
-    private function getBacktrace($functionName = 'wp_mail')
+    private function getBacktrace($functionName = 'wp_mail'): ?array
     {
         $backtraceSegment = null;
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Records where wp_mail() was called from, shown in the log's "Debug" tab
         $backtrace = debug_backtrace();
 
         foreach ($backtrace as $segment) {

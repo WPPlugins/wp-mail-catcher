@@ -2,18 +2,17 @@
 
 namespace WpMailCatcher;
 
-use WpMailCatcher\Loggers\BuddyPress;
 use WpMailCatcher\Loggers\WpMail;
 
 class LoggerFactory
 {
-    static public function Set()
+    public static function set()
     {
         /**
          *  When more loggers are added, the logic
          *  that determines which one to use will go here
          */
         new WpMail();
-        new BuddyPress();
+        // new BuddyPress();
     }
 }

@@ -4,33 +4,43 @@ namespace WpMailCatcher;
 
 class GeneralHelper
 {
-    static public $csvItemDelimiter = ' | ';
-    static public $logsPerPage = 5;
-    static public $pluginPath;
-    static public $pluginUrl;
-    static public $pluginVersion;
-    static public $tableName;
-    static public $csvExportLegalColumns;
-    static public $csvExportFileName;
-    static public $adminUrl;
-    static public $adminPageSlug;
-    static public $uploadsFolderInfo;
-    static public $pluginAssetsUrl;
-    static public $pluginViewDirectory;
-    static public $attachmentNotInMediaLib;
-    static public $attachmentNotImageThumbnail;
-    static public $failedNonceMessage;
-    static public $pluginMainPhpFile;
-    static public $settingsPageSlug;
-    static public $logLimitBeforeWarning;
-    static public $humanReadableDateFormat;
-    static public $namespacePrefix;
-    static public $reviewLink;
-    static public $actionNameSpace;
+    public static $csvItemDelimiter = ' | ';
+    public static $logsPerPage = 20;
+    public static $pluginPath;
+    public static $pluginUrl;
+    public static $pluginVersion;
+    public static $tableName;
+    public static $csvExportLegalColumns;
+    public static $csvExportFileName;
+    public static $adminUrl;
+    public static $adminPageSlug;
+    public static $uploadsFolderInfo;
+    public static $pluginAssetsUrl;
+    public static $pluginViewDirectory;
+    public static $attachmentNotInMediaLib;
+    public static $attachmentNotImageThumbnail;
+    public static $failedNonceMessage;
+    public static $pluginMainPhpFile;
+    public static $settingsPageSlug;
+    public static $logLimitBeforeWarning;
+    public static $humanReadableDateFormat;
+    public static $namespacePrefix;
+    public static $reviewLink;
+    public static $actionNameSpace;
+    public static $htmlEmailHeader = 'content-type: text/html';
+    public static $whitelistedRedirectParams = [
+        'page',
+        'post_status',
+        'orderby',
+        'order',
+        's',
+        'paged',
+        'posts_per_page',
+    ];
 
-    static public function setSettings()
+    public static function setSettings()
     {
-        self::$csvExportFileName = 'WpMailCatcherExport_' . date('d-m-Y_H-i-s') . '.csv';
+        self::$csvExportFileName = 'WpMailCatcherExport_' . gmdate('d-m-Y_H-i-s') . '.csv';
         self::$csvExportLegalColumns = [
             'time',
             'subject',
@@ -71,7 +81,7 @@ class GeneralHelper
      *
      * @return array Flattened array to one level
      */
-    static public function flatten($array, $separator = '.', $parent = null)
+    public static function flatten($array, $separator = '.', $parent = null)
     {
         if (!is_array($array)) {
             return $array;
@@ -100,7 +110,7 @@ class GeneralHelper
         return $flattened;
     }
 
-    static public function arrayToString($pieces, $glue = ', ')
+    public static function arrayToString($pieces, $glue = ', ')
     {
         $result = self::flatten($pieces);
 
@@ -111,7 +121,7 @@ class GeneralHelper
         return $result;
     }
 
-    static public function slugToLabel($slug)
+    public static function slugToLabel($slug)
     {
         $illegalChars = [
             '-',
@@ -125,30 +135,26 @@ class GeneralHelper
         return mb_convert_case($slug, MB_CASE_TITLE, 'UTF-8');
     }
 
-    static public function labelToSlug($label)
+    public static function labelToSlug($label)
     {
         $label = str_replace(' ', '-', $label);
         return strtolower($label);
     }
 
-    static public function sanitiseForQuery($value)
+    public static function getAllowedTags()
     {
-        switch (gettype($value)) {
-            case ('array') :
-                array_walk_recursive($value, function (&$value) {
-                    $value = sanitize_text_field($value);
-                });
-                break;
-            default :
-                $value = sanitize_text_field($value);
-                break;
-
-        }
-
-        return $value;
+        $tags = wp_kses_allowed_html('post');
+        $tags['style'] = [];
+        return $tags;
     }
 
-    static public function getAttachmentIdsFromUrl($urls)
+    public static function filterHtml($value)
+    {
+        $value = htmlspecialchars_decode($value);
+        return wp_kses($value, self::getAllowedTags());
+    }
+
+    public static function getAttachmentIdsFromUrl(array $urls)
     {
         if (empty($urls)) {
             return [];
@@ -156,41 +162,43 @@ class GeneralHelper
 
         global $wpdb;
 
-        $urls = self::sanitiseForQuery($urls);
+        $likeValues = array_map(function ($url) use ($wpdb) {
+            return '%' . $wpdb->esc_like($url) . '%';
+        }, $urls);
 
-        $sql = "SELECT DISTINCT post_id
-                FROM " . $wpdb->prefix . "postmeta
-				WHERE meta_value LIKE '%" . $urls[0] . "%'";
+        $likeClauses = implode(' OR ', array_fill(0, count($likeValues), 'meta_value LIKE %s'));
 
-        if (is_array($urls) && count($urls) > 1) {
-            array_shift($urls);
-            foreach ($urls as $url) {
-                $sql .= " OR meta_value LIKE '%" . $url . "%'";
-            }
-        }
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only placeholders are interpolated, values are prepared
+        $attachmentIds = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+                WHERE ({$likeClauses}) AND meta_key = '_wp_attached_file'",
+                $likeValues
+            )
+        );
+        // phpcs:enable
 
-        $sql .= " AND meta_key = '_wp_attached_file'";
-
-        $results = $wpdb->get_results($sql, ARRAY_N);
-
-        if (isset($results[0])) {
-            return array_column($results, 0);
-        }
-
-        return [];
+        return $attachmentIds;
     }
 
-    static public function redirectToThisHomeScreen($params = [])
+    public static function getPreservedUrlParams($params = [])
     {
-        if (!isset($params['page'])) {
-            $params['page'] = GeneralHelper::$adminPageSlug;
-        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only preserves list table view params (paging, sorting, search)
+        $whitelistedParamValues = array_intersect_key($_GET, array_flip(self::$whitelistedRedirectParams));
+        $scalarValues = array_filter($whitelistedParamValues, 'is_scalar');
+        $sanitisedValues = array_map('sanitize_text_field', wp_unslash($scalarValues));
 
+        return array_merge(['page' => self::$adminPageSlug], $sanitisedValues, $params);
+    }
+
+    public static function redirectToThisHomeScreen($params = [])
+    {
+        $params = self::getPreservedUrlParams($params);
         header('Location: ' . GeneralHelper::$adminUrl . 'admin.php?' . http_build_query($params));
         exit;
     }
 
-    static public function doesArrayContainSubString($array, $subString)
+    public static function doesArrayContainSubString($array, $subString)
     {
         foreach ($array as $element) {
             if (stripos($element, $subString) !== false) {
@@ -201,7 +209,7 @@ class GeneralHelper
         return false;
     }
 
-    static public function searchForSubStringInArray($array, $subString)
+    public static function searchForSubStringInArray($array, $subString)
     {
         foreach ($array as $element) {
             if (stripos($element, $subString) !== false) {
@@ -212,12 +220,16 @@ class GeneralHelper
         return false;
     }
 
-    static public function getHumanReadableTime($from, $to, $suffix = ' ago')
+    public static function getHumanReadableTime($from, $to, $suffix = ' ago')
     {
-        return sprintf(
-            _x('%s' . $suffix, '%s = human-readable time difference', 'WpMailCatcher'),
-            human_time_diff($from, $to)
-        );
+        $timeDifference = human_time_diff($from, $to);
+
+        if ($suffix === ' ago') {
+            /* translators: %s: human-readable time difference, e.g. "5 mins" */
+            return sprintf(__('%s ago', 'wp-mail-catcher'), $timeDifference);
+        }
+
+        return $timeDifference . $suffix;
     }
 
     /**
@@ -226,7 +238,7 @@ class GeneralHelper
      * @param string $suffix
      * @return string
      */
-    static public function getHumanReadableTimeFromNow($from, $suffix = ' ago')
+    public static function getHumanReadableTimeFromNow($from, $suffix = ' ago')
     {
         return self::getHumanReadableTime($from, time(), $suffix);
     }
@@ -236,10 +248,8 @@ class GeneralHelper
      * @param $slugOrLabel
      * @return string
      */
-    static public function getPrefixedSlug($slugOrLabel)
+    public static function getPrefixedSlug($slugOrLabel)
     {
         return self::$namespacePrefix . self::labelToSlug($slugOrLabel);
     }
 }
-
-

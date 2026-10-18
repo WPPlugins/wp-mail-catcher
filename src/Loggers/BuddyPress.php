@@ -20,7 +20,7 @@ class BuddyPress
 
     public function recordMail($status, $bpMail)
     {
-        $this->saveMail($this->getMailArgs($bpMail));
+        $this->saveMail($bpMail, $this->getTransformedMailArgs($bpMail));
     }
 
     public function recordError($error)
@@ -32,20 +32,21 @@ class BuddyPress
      * Transform the incoming details of the mail into the
      * correct format for our log (data fractal)
      *
-     * @param BP_Email $bpMail the details of the mail going to be sent
+     * @param  object  $bpMail the details of the mail going to be sent
+     *
      * @return array must return an array in the same format
      */
-    protected function getMailArgs($bpMail)
+    protected function getTransformedMailArgs(object $bpMail): array
     {
-        $tos = array_map(function($bpRecipient) {
+        $tos = array_map(function ($bpRecipient) {
             return $bpRecipient->get_address();
         }, $bpMail->get_to());
 
         return [
             'time' => time(),
-            'email_to' => GeneralHelper::arrayToString($tos),
-            'subject' => $bpMail->get_subject(),
-            'message' => $this->sanitiseInput($bpMail->get_content()),
+            'email_to' => GeneralHelper::filterHtml(GeneralHelper::arrayToString($tos)),
+            'subject' => GeneralHelper::filterHtml($bpMail->get_subject()),
+            'message' => GeneralHelper::filterHtml($bpMail->get_content()),
             'backtrace_segment' => json_encode($this->getBacktrace('bp_send_email')),
             'status' => 1,
             'attachments' => '',//json_encode($this->getAttachmentLocations($args['attachments'])),

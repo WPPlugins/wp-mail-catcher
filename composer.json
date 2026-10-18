@@ -6,8 +6,24 @@
       "WpMailCatcher\\": "src/"
     }
   },
-  "require": {},
+  "require": {
+    "php": ">=7.4",
+    "ext-json": "*",
+    "ext-mbstring": "*"
+  },
   "require-dev": {
-    "phpunit/phpunit": "5.7.*"
+    "phpunit/phpunit": "^8.0",
+    "yoast/phpunit-polyfills": "^1.0",
+    "phpstan/phpstan": "^1.8",
+    "szepeviktor/phpstan-wordpress": "^1.1",
+    "phpstan/extension-installer": "^1.1",
+    "phpstan/phpstan-phpunit": "^1.3",
+    "squizlabs/php_codesniffer": "3.*",
+    "mockery/mockery": "^1.6"
+  },
+  "config": {
+    "allow-plugins": {
+      "phpstan/extension-installer": true
+    }
   }
 }

@@ -6,13 +6,29 @@ use WpMailCatcher\GeneralHelper;
 
 class Mail
 {
-    static public function resend($ids)
+    private static $contentTypeFilterPriority = 9999;
+
+    public static function resend($ids)
     {
         $logs = Logs::get([
             'post__in' => $ids
         ]);
 
         foreach ($logs as $log) {
+            $updateContentType = function ($contentType) use ($log) {
+                return $log['is_html'] ? 'text/html' : $contentType;
+            };
+
+            add_filter('wp_mail_content_type', $updateContentType, self::$contentTypeFilterPriority);
+
+            if (isset($log['message'])) {
+                $log['message'] = GeneralHelper::filterHtml($log['message']);
+            }
+
+            if (isset($log['subject'])) {
+                $log['subject'] = GeneralHelper::filterHtml($log['subject']);
+            }
+
             wp_mail(
                 $log['email_to'],
                 $log['subject'],
@@ -20,10 +36,12 @@ class Mail
                 $log['additional_headers'],
                 $log['attachment_file_paths']
             );
+
+            remove_filter('wp_mail_content_type', $updateContentType, self::$contentTypeFilterPriority);
         }
     }
 
-    static public function export($ids, $forceBrowserDownload = true)
+    public static function export($ids, $forceBrowserDownload = true)
     {
         $logs = Logs::get([
             'post__in' => $ids,
@@ -44,22 +62,37 @@ class Mail
                 return in_array($key, GeneralHelper::$csvExportLegalColumns);
             }, ARRAY_FILTER_USE_KEY);
 
+            if (isset($log['message'])) {
+                $log['message'] = GeneralHelper::filterHtml($log['message']);
+            }
+
+            if (isset($log['subject'])) {
+                $log['subject'] = GeneralHelper::filterHtml($log['subject']);
+            }
+
             if (isset($log['attachments']) && !empty($log['attachments']) && is_array($log['attachments'])) {
                 $log['attachments'] = array_column($log['attachments'], 'url');
-                $log['attachments'] = GeneralHelper::arrayToString($log['attachments'],
-                    GeneralHelper::$csvItemDelimiter);
+                $log['attachments'] = GeneralHelper::arrayToString(
+                    $log['attachments'],
+                    GeneralHelper::$csvItemDelimiter
+                );
             } else {
                 $log['attachments'] = '-';
             }
 
-            if (isset($log['additional_headers']) && !empty($log['additional_headers']) && is_array($log['additional_headers'])) {
-                $log['additional_headers'] = GeneralHelper::arrayToString($log['additional_headers'],
-                    GeneralHelper::$csvItemDelimiter);
+            if (
+                isset($log['additional_headers']) &&
+                !empty($log['additional_headers']) && is_array($log['additional_headers'])
+            ) {
+                $log['additional_headers'] = GeneralHelper::arrayToString(
+                    $log['additional_headers'],
+                    GeneralHelper::$csvItemDelimiter
+                );
             } else {
                 $log['additional_headers'] = '-';
             }
 
-            if ($log['status'] == true) {
+            if ($log['status']) {
                 $log['error'] = 'None';
                 $log['status'] = 'Successful';
             } else {
@@ -72,7 +105,7 @@ class Mail
             $heading = GeneralHelper::slugToLabel($heading);
         });
 
-        if ($forceBrowserDownload == true) {
+        if ($forceBrowserDownload) {
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . GeneralHelper::$csvExportFileName . '"');
             self::processLogToCsv($headings, $logs);
@@ -84,7 +117,7 @@ class Mail
         }
     }
 
-    static private function processLogToCsv($headings, $logs)
+    private static function processLogToCsv($headings, $logs)
     {
         $out = fopen('php://output', 'w');
         fputcsv($out, $headings);
@@ -97,11 +130,21 @@ class Mail
             fputcsv($out, $v);
         }
 
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Stream to php://output
         fclose($out);
     }
 
-    static public function add($headerKeys, $headerValues, $attachmentIds, $subject, $message)
+    public static function add($headerKeys, $headerValues, $attachmentIds, $subject, $message, $isHtml = false)
     {
+        $headerKeys = self::sanitizeEach($headerKeys, 'sanitize_text_field');
+        // Header values may contain "Name <email>" so strip line breaks (header injection) rather than tags
+        $headerValues = self::sanitizeEach($headerValues, function ($value) {
+            return trim(str_replace(["\r", "\n"], '', $value));
+        });
+        $attachmentIds = self::sanitizeEach($attachmentIds, 'absint');
+        $subject = is_scalar($subject) ? sanitize_text_field($subject) : '';
+        $message = is_scalar($message) ? wp_kses_post($message) : '';
+
         $tos = [];
         $headers = [];
         $attachments = [];
@@ -113,16 +156,16 @@ class Mail
             }
 
             switch ($headerKeys[$i]) {
-                case ('to') :
+                case ('to'):
                     $tos[] = $headerValues[$i];
                     break;
-                case ('cc') :
+                case ('cc'):
                     $headers[] = 'Cc: ' . $headerValues[$i];
                     break;
-                case ('bcc') :
+                case ('bcc'):
                     $headers[] = 'Bcc: ' . $headerValues[$i];
                     break;
-                case ('from') :
+                case ('from'):
                     $headers[] = 'From: ' . $headerValues[$i];
                     break;
                 default:
@@ -139,6 +182,25 @@ class Mail
             $attachments[] = get_attached_file($attachment_id);
         }
 
+        if ($isHtml) {
+            $updateContentType = function () {
+                return 'text/html';
+            };
+
+            add_filter('wp_mail_content_type', $updateContentType, self::$contentTypeFilterPriority);
+        }
+
         wp_mail($tos, $subject, $message, $headers, $attachments);
+
+        if ($isHtml) {
+            remove_filter('wp_mail_content_type', $updateContentType, self::$contentTypeFilterPriority);
+        }
+    }
+
+    private static function sanitizeEach($values, callable $sanitizer): array
+    {
+        return array_map(function ($value) use ($sanitizer) {
+            return is_scalar($value) ? $sanitizer($value) : '';
+        }, (array)$values);
     }
 }
